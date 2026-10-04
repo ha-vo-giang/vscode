@@ -233,26 +233,13 @@ import './contrib/chat/browser/chat.shared.contribution.js';
 import './contrib/chat/browser/chat.contribution.js';
 import './contrib/chat/browser/agentSessions/agentHost/agentHost.contribution.js';
 import './contrib/chat/browser/remoteAgentHost/remoteAgentHost.contribution.js';
-import './contrib/chat/browser/chat.view.contribution.js';
 import './contrib/inlineChat/browser/inlineChat.contribution.js';
 
-// Copilot Voice
-import './contrib/agentsVoice/browser/agentsVoice.contribution.js';
+// MCP (agent-team: chat view, MCP view, voice, image carousel, chat context, agent sessions welcome and remote coding agents are not loaded; Agent Team Chat replaces them)
 import './contrib/mcp/browser/mcp.contribution.js';
-import './contrib/mcp/browser/mcp.view.contribution.js';
 import './contrib/chat/browser/chatSessions/chatSessions.contribution.js';
-import './contrib/sessions/browser/editorWindow/editorWindowSessions.contribution.js';
-import './contrib/sessionChanges/browser/sessionChanges.contribution.js';
-import './contrib/sessions/browser/sessionInputBanners/sessionWorktreeCleanup.contribution.js';
-import './contrib/sessions/browser/chatView/chatViewOpenInChatPart.contribution.js';
-import './contrib/sessions/providers/agentsView/browser/agentsViewProviders.contribution.js';
-// Worktree support of the editor window, not of the Agents window or its mobile package
-import './contrib/chat/browser/agentSessions/agentHost/agentHostWorktree.contribution.js';
-import './contrib/sessions/browser/agentsView/agentHostWorktreeComposerFolders.js';
-import './contrib/sessions/browser/agentsView/agentHostWorktreeChatResolver.contribution.js';
-import './contrib/chat/browser/contextContrib/chatContext.contribution.js';
-import './contrib/imageCarousel/browser/imageCarousel.contribution.js';
-import './contrib/sessions/browser/chatView/chatViewSessionsList.contribution.js';
+// agent-team (1.149): the editor-window sessions, session changes, worktree cleanup, chat part, sessions list,
+// agents view providers and agent host worktree UI are not loaded either (they register no services).
 
 // Screenshot Tool
 import './contrib/screenshotTool/browser/screenshotTool.contribution.js';
@@ -453,7 +440,6 @@ import './contrib/userDataProfile/browser/userDataProfile.contribution.js';
 import './contrib/editSessions/browser/editSessions.contribution.js';
 
 // Remote Coding Agents
-import './contrib/remoteCodingAgents/browser/remoteCodingAgents.contribution.js';
 
 // Code Actions
 import './contrib/codeActions/browser/codeActions.contribution.js';
