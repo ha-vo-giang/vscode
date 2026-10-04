@@ -167,6 +167,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 	private readonly loadSessionCts = this._register(new MutableDisposable<CancellationTokenSource>());
 	private readonly _openDiagnostics = this._register(new MutableDisposable<IChatOpen>());
 	private readonly _applyModelCts = this._register(new MutableDisposable<CancellationTokenSource>());
+	private pendingModel: { model: IChatModel; baselineInput: string; viewState: IChatWidgetViewState | undefined; showReason: IChatViewHostShownSession['reason'] } | undefined;
 	/** While > 0 the sessions list is suppressed so a session transition's transiently-empty widget does not reveal it (see {@link beginSessionsListSuppression}). */
 	private _sessionsListSuppressionCount = 0;
 	private readonly modelRef = this._register(new MutableDisposable<IChatModelReference>());
@@ -237,6 +238,9 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 	) {
 		super(options, keybindingService2, contextMenuService, configurationService, contextKeyService, viewDescriptorService, instantiationService, openerService, themeService, hoverService);
 		this.element.classList.add('chat-viewpane-container');
+		this._register(toDisposable(() => {
+			this.pendingModel = undefined;
+		}));
 
 		// View state for the ViewPane is currently global per-provider basically,
 		// but some other strictly per-model state will require a separate memento.
@@ -1302,6 +1306,7 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 				resultEditorBackground: editorBackground,
 			}));
 		this._widget = widget;
+		this._register(widget.onDidChangeActiveInputEditor(() => this.applyPendingModel()));
 		widget.render(chatControlsContainer, parent);
 		// What a feature drops on the chat, such as a session, opens here, in place of the chat it shows, as one picked in the
 		// sessions list does; ahead of the chat, whose input attaches what is dropped on it. Not the sessions list beside the
@@ -1571,6 +1576,29 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		});
 	}
 
+	private applyPendingModel(): void {
+		const pending = this.pendingModel;
+		if (!pending || !this._widget?.hasInputEditor()) {
+			return;
+		}
+
+		this.pendingModel = undefined;
+		this.setModelWithReason(pending.model, pending.baselineInput, pending.viewState, pending.showReason);
+	}
+
+	private setModelWithReason(model: IChatModel, baselineInput: string, viewState: IChatWidgetViewState | undefined, showReason: IChatViewHostShownSession['reason']): void {
+		// The reason holds only while the model is set, so a chat shown meanwhile never takes another's reason
+		this._showReason = showReason;
+		try {
+			setModelPreservingInputTypedWhileLoading(this._widget, baselineInput, () => this._widget.setModel(model));
+		} finally {
+			this._showReason = 'open';
+		}
+		if (viewState) {
+			this._widget.restoreViewState(viewState);
+		}
+	}
+
 	private async _applyModel(token: CancellationToken): Promise<void> {
 		const session = await this.acquireTransferredOrPersistedSession(token, 'ChatViewPane#applyModel');
 		await this.showModel(token, session.modelRef, true, !session.modelRef, undefined, session.localFallbackSelectionReason, 'restore');
@@ -1762,6 +1790,8 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 		if (oldModelResource) {
 			this.widgetViewStates.set(getComparisonKey(oldModelResource), this._widget.getViewState());
 		}
+		this.pendingModel = undefined;
+
 		// Baseline draft for preserving text typed during loading. `loadSession`
 		// opens its load window before calling us, so it passes its own baseline;
 		// otherwise this call's own await is the load window. See #325323.
@@ -1815,16 +1845,12 @@ export class ChatViewPane extends ViewPane implements IViewWelcomeDelegate {
 						this._widget.unlockFromCodingAgent();
 					}
 					this.viewState.sessionResource = model.sessionResource;
-					// The reason holds only while the model is set, so a chat shown meanwhile never takes another's reason
-					this._showReason = showReason;
-					try {
-						setModelPreservingInputTypedWhileLoading(this._widget, baselineInput, () => this._widget.setModel(model));
-					} finally {
-						this._showReason = 'open';
-					}
 					const widgetViewState = this.widgetViewStates.get(getComparisonKey(model.sessionResource));
-					if (widgetViewState) {
-						this._widget.restoreViewState(widgetViewState);
+					// agent-team: the input editor can mount after the first model arrives (startup race); set it then.
+					if (this._widget.hasInputEditor()) {
+						this.setModelWithReason(model, baselineInput, widgetViewState, showReason);
+					} else {
+						this.pendingModel = { model, baselineInput, viewState: widgetViewState, showReason };
 					}
 				} else {
 					this._widget.setModel(model);
