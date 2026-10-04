@@ -110,6 +110,13 @@ export interface WebviewOptions {
 	readonly retainContextWhenHidden?: boolean;
 	/** Enable the Fullscreen API for host-owned content. Defaults to false. */
 	readonly allowFullscreen?: boolean;
+
+	/**
+	 * agent-team: let drags dropped on this webview reach its content without holding Shift.
+	 * Other webviews keep blocking iframe drag events so editor drag and drop still works.
+	 */
+	readonly enableDropWithoutShift?: boolean;
+
 	transformCssVariables?(styles: WebviewStyles): WebviewStyles;
 
 	/** Host-owned actions prepended to this webview's context menu. */
@@ -288,7 +295,10 @@ export interface IWebview extends IDisposable {
 	undo(): void;
 	redo(): void;
 
-	windowDidDragStart(): void;
+	/**
+	 * @param position Pointer position in window coordinates, when known.
+	 */
+	windowDidDragStart(position?: { readonly x: number; readonly y: number }): void;
 	windowDidDragEnd(): void;
 
 	setContextKeyService(scopedContextKeyService: IContextKeyService): void;
