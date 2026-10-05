@@ -243,6 +243,8 @@ export function rekeyIntendedModel(intended: IIntendedModelSelection | undefined
 	return { ...intended, modelId: `${realSessionType}:${intended.modelId.substring(prefix.length)}`, model: undefined };
 }
 
+const NO_DEFAULT_AGENT_MESSAGE = 'No default agent contributed';
+
 export class ChatService extends Disposable implements IChatService {
 	declare _serviceBrand: undefined;
 
@@ -743,7 +745,17 @@ export class ChatService extends Disposable implements IChatService {
 			await whenAccountPolicySettled(this.accountPolicyGateService);
 		}
 		if (!isLocalChatSessionSubjectToManagedPolicy(model.sessionResource, model.initialLocation) || !this.managedPolicy.get()) {
-			await this.activateDefaultAgent(model.initialLocation);
+			try {
+				await this.activateDefaultAgent(model.initialLocation);
+			} catch (e) {
+				// Agent Team ships no built-in default chat agent, so a session that
+				// starts without one is expected and must not be reported as an error.
+				if (e instanceof ErrorNoTelemetry && e.message === NO_DEFAULT_AGENT_MESSAGE) {
+					this.trace('initializeSession', e.message);
+					return;
+				}
+				throw e;
+			}
 		}
 	}
 
@@ -752,7 +764,7 @@ export class ChatService extends Disposable implements IChatService {
 
 		const defaultAgentData = this.chatAgentService.getContributedDefaultAgent(location) ?? this.chatAgentService.getContributedDefaultAgent(ChatAgentLocation.Chat);
 		if (!defaultAgentData) {
-			throw new ErrorNoTelemetry('No default agent contributed');
+			throw new ErrorNoTelemetry(NO_DEFAULT_AGENT_MESSAGE);
 		}
 
 		// Await activation of the extension provided agent
