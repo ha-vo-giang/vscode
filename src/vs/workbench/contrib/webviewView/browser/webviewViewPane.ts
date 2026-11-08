@@ -37,7 +37,7 @@ const storageKeys = {
 /**
  * agent-team: webview views that accept dropped files without holding Shift (Agent Team Chat).
  */
-const dropWithoutShiftViewTypes = new Set<string>(['openclaw.chat']);
+const dropWithoutShiftViewTypes = new Set<string>(['agentTeam.chat']);
 
 interface WebviewViewState {
 	[storageKeys.webviewState]?: string | undefined;
