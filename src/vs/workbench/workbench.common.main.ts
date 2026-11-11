@@ -28,6 +28,7 @@ import './browser/actions/textInputActions.js';
 import './browser/actions/developerActions.js';
 import './browser/actions/helpActions.js';
 import './browser/actions/layoutActions.js';
+import './browser/agentTeamCoachMarks.js'; // agent-team: first-run tour of the workbench controls
 import './browser/actions/listCommands.js';
 import './browser/actions/navigationActions.js';
 import './browser/actions/windowActions.js';
