@@ -488,6 +488,11 @@
 	color: var(--vscode-titleBar-inactiveForeground);
 }
 
+/* agent-team: the Donate heart beside Settings (user 14/11). */
+.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container .codicon-heart {
+	color: #ec4899;
+}
+
 .monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container {
 	margin-left: auto;
 }

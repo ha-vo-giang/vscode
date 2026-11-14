@@ -1357,6 +1357,14 @@ MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
 	when: IsAuxiliaryWindowContext.negate()
 });
 
+// agent-team: Donate sits just before Settings (user 14/11).
+MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
+	command: { id: 'agentTeam.donate', title: localize2('agentTeamDonate', "Support Agent Team"), icon: Codicon.heart },
+	group: 'navigation',
+	order: -2,
+	when: IsAuxiliaryWindowContext.negate()
+});
+
 //#region Quick Input Alignment Actions
 
 registerAction2(class AlignQuickInputTopAction extends Action2 {
