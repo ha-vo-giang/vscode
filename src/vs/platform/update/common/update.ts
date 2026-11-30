@@ -16,6 +16,15 @@ export interface IUpdate {
 }
 
 /**
+ * agent-team: true when the update was published before the running build
+ * was made (`product.json` `date`). Unknown times never block an update.
+ */
+export function isUpdateOlderThanBuild(update: IUpdate, buildDate: string | undefined): boolean {
+	const built = buildDate ? Date.parse(buildDate) : NaN;
+	return typeof update.timestamp === 'number' && !isNaN(built) && update.timestamp < built;
+}
+
+/**
  * Updates are run as a state machine:
  *
  *      Uninitialized

@@ -56,7 +56,7 @@ export class LinuxUpdateService extends AbstractUpdateService {
 					return;
 				}
 
-				if (!update || !update.url || !update.version || !update.productVersion) {
+				if (!update || !update.url || !update.version || !update.productVersion || this.isOlderThanRunningBuild(update)) {
 					this.setState(State.Idle(UpdateType.Archive, undefined, explicit || undefined));
 				} else {
 					this.setState(State.AvailableForDownload(update));
