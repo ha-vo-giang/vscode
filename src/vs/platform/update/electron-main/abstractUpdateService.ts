@@ -21,7 +21,7 @@ import { IRequestService } from '../../request/common/request.js';
 import { StorageScope, StorageTarget } from '../../storage/common/storage.js';
 import { IApplicationStorageMainService } from '../../storage/electron-main/storageMainService.js';
 import { ITelemetryService } from '../../telemetry/common/telemetry.js';
-import { AvailableForDownload, DisablementReason, IQuitAndInstallOptions, IUpdate, IUpdateService, State, StateType, UpdateType } from '../common/update.js';
+import { AvailableForDownload, DisablementReason, IQuitAndInstallOptions, isUpdateOlderThanBuild, IUpdate, IUpdateService, State, StateType, UpdateType } from '../common/update.js';
 
 const LAST_KNOWN_VERSION_STORAGE_KEY = 'abstractUpdateService/lastKnownVersion';
 
@@ -513,6 +513,20 @@ export abstract class AbstractUpdateService extends Disposable implements IUpdat
 
 	protected resumeDeferredDownload(): void {
 		void this.downloadUpdate(false);
+	}
+
+	/**
+	 * agent-team: the feed offers its latest release to any other commit, so a
+	 * local build newer than that release would be "updated" back to it.
+	 * Ignore an update published before this build was made.
+	 */
+	protected isOlderThanRunningBuild(update: IUpdate): boolean {
+		if (!isUpdateOlderThanBuild(update, this.productService.date)) {
+			return false;
+		}
+
+		this.logService.info('update#isOlderThanRunningBuild - ignoring update older than this build', update.version);
+		return true;
 	}
 
 	protected deferAutomaticDownload(update: IUpdate, explicit: boolean): boolean {
