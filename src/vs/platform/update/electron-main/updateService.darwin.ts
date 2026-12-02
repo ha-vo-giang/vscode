@@ -132,6 +132,35 @@ export class DarwinUpdateService extends AbstractUpdateService implements IRelau
 		}
 
 		this.logService.trace('update#doCheckForUpdates - using Electron autoUpdater', { url, explicit, background });
+		void this.checkForUpdatesUnlessOlder(url);
+	}
+
+	/**
+	 * agent-team: Squirrel.Mac downloads whatever the feed offers, and the feed
+	 * offers its latest release to any other commit. Read the feed first so a
+	 * local build newer than that release is not "updated" back to it. When the
+	 * feed cannot be read, Squirrel runs as before and reports its own error.
+	 */
+	private async checkForUpdatesUnlessOlder(url: string): Promise<void> {
+		try {
+			const headers = getUpdateRequestHeaders(this.productService.version);
+			const context = await this.requestService.request({ url, headers, callSite: 'updateService.darwin.checkForOlderUpdate' }, CancellationToken.None);
+			const update = await asJson<IUpdate>(context);
+			if (this.state.type !== StateType.CheckingForUpdates) {
+				return;
+			}
+			if (update && this.isOlderThanRunningBuild(update)) {
+				const notAvailable = this.state.explicit;
+				this.setState(State.Idle(UpdateType.Archive, undefined, notAvailable || undefined));
+				return;
+			}
+		} catch (err) {
+			this.logService.warn('update#checkForUpdatesUnlessOlder - could not read the update feed; letting Electron check', err);
+			if (this.state.type !== StateType.CheckingForUpdates) {
+				return;
+			}
+		}
+
 		electron.autoUpdater.checkForUpdates();
 	}
 
@@ -150,7 +179,7 @@ export class DarwinUpdateService extends AbstractUpdateService implements IRelau
 			this.logService.trace('update#checkForUpdateNoDownload - response', { statusCode });
 
 			const update = await asJson<IUpdate>(context);
-			if (!update || !update.url || !update.version || !update.productVersion) {
+			if (!update || !update.url || !update.version || !update.productVersion || this.isOlderThanRunningBuild(update)) {
 				this.logService.trace('update#checkForUpdateNoDownload - no update available');
 				const notAvailable = this.state.type === StateType.CheckingForUpdates && this.state.explicit;
 				this.setState(State.Idle(UpdateType.Archive, undefined, notAvailable || undefined));
