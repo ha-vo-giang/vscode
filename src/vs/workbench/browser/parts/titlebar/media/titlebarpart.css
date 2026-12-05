@@ -493,6 +493,11 @@
 	color: #ec4899;
 }
 
+/* agent-team: a signed-in ato.io.vn account is told apart from the sign-in button (user 05/12). */
+.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container .codicon-agent-team-account-signed-in {
+	color: var(--vscode-textLink-foreground);
+}
+
 .monaco-workbench .part.titlebar > .titlebar-container > .titlebar-right > .action-toolbar-container {
 	margin-left: auto;
 }
