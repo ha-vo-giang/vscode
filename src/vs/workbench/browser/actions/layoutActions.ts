@@ -1308,6 +1308,22 @@ MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
 	when: IsAuxiliaryWindowContext.negate()
 });
 
+// agent-team: the ato.io.vn account sits just before Donate (user 05/12): sign in, or once signed in, the account menu.
+// The extension sets `agentTeam.account.signedIn`; until it activates the sign-in button shows.
+const agentTeamAccountSignedInIcon = registerIcon('agent-team-account-signed-in', Codicon.account, localize('agentTeamAccountSignedInIcon', "Icon of the signed-in ato.io.vn account in the title bar."));
+MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
+	command: { id: 'agentTeam.account.signIn', title: localize2('agentTeamAccountSignIn', "Sign In to ato.io.vn"), icon: Codicon.account },
+	group: 'navigation',
+	order: -3,
+	when: ContextKeyExpr.and(IsAuxiliaryWindowContext.negate(), ContextKeyExpr.has('agentTeam.account.signedIn').negate())
+});
+MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
+	command: { id: 'agentTeam.account.menu', title: localize2('agentTeamAccountMenu', "ato.io.vn Account"), icon: agentTeamAccountSignedInIcon },
+	group: 'navigation',
+	order: -3,
+	when: ContextKeyExpr.and(IsAuxiliaryWindowContext.negate(), ContextKeyExpr.has('agentTeam.account.signedIn'))
+});
+
 //#region Quick Input Alignment Actions
 
 registerAction2(class AlignQuickInputTopAction extends Action2 {
