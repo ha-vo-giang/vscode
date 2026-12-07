@@ -70,6 +70,7 @@ import { createCustomizationIndexObservable, createProgressiveChatCustomizations
 import { CHAT_OPEN_AGENT_HOST_CHAT_COMMAND_ID, CHAT_SUBAGENT_RESOURCE_QUERY_PARAM, ChatConfiguration } from '../../../common/constants.js';
 import { IChatEditingService, IEditSessionEntryDiff } from '../../../common/editing/chatEditingService.js';
 import { ISessionChangesService } from '../../../../../services/sessions/common/sessionChangesService.js';
+import { getSingletonServiceDescriptors } from '../../../../../../platform/instantiation/common/extensions.js';
 import { BRANCH_CHANGES_CHANGESET_ID, SESSION_CHANGES_CHANGESET_ID, UNCOMMITTED_CHANGES_CHANGESET_ID } from '../../../../../services/sessions/common/session.js';
 import { isUntitledChatSession } from '../../../common/model/chatUri.js';
 import { ISessionChatPillVisibilityService, SESSION_CHAT_PILL_KINDS, SessionChatPillKind } from '../../../common/sessionChatPills.js';
@@ -568,6 +569,15 @@ async function whenChangesetReady(changeset: IAgentSubscription<ChangesetState>)
 		state = await raceTimeout(settled, SESSION_CHANGES_READY_TIMEOUT, () => settled.cancel());
 	}
 	return state instanceof Error || state?.status !== ChangesetStatus.Ready ? undefined : state;
+}
+
+/**
+ * agent-team: whether this window registers {@link ISessionChangesService}, which the pills need. The fork does not load
+ * the editor-window sessions contributions that register it (Agent Team Chat replaces them), and creating the pills
+ * without it fails the whole chat view or editor.
+ */
+export function canCreateAgentHostSessionInputPills(): boolean {
+	return getSingletonServiceDescriptors().some(([id]) => id === ISessionChangesService);
 }
 
 /** Adds Agent Host session metadata pills to a workbench chat input. */

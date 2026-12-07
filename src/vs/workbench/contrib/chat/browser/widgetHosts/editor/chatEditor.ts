@@ -42,7 +42,7 @@ import { IChatService } from '../../../common/chatService/chatService.js';
 import { IChatSessionsService, localChatSessionType } from '../../../common/chatSessionsService.js';
 import { ChatAgentLocation, ChatModeKind, IResolvedNewChatSessionType, SessionTypeSelectionReason } from '../../../common/constants.js';
 import { clearChatEditor } from '../../actions/chatClear.js';
-import { AgentHostSessionInputPills } from '../../agentSessions/agentHost/agentHostSessionInputPills.js';
+import { AgentHostSessionInputPills, canCreateAgentHostSessionInputPills } from '../../agentSessions/agentHost/agentHostSessionInputPills.js';
 import { IAgentHostUntitledProvisionalSessionService } from '../../agentSessions/agentHost/agentHostUntitledProvisionalSessionService.js';
 import { ChatEditorInput } from './chatEditorInput.js';
 import { ChatWidget } from '../../widget/chatWidget.js';
@@ -284,7 +284,9 @@ export class ChatEditor extends AbstractEditorWithViewState<IChatEditorViewState
 				reader.store.add(dropTarget.create(parent, () => this.widget.viewModel?.sessionResource, chats => void this.openInGroup(chats).catch(onUnexpectedError)));
 			}
 		}));
-		this._register(scopedInstantiationService.createInstance(AgentHostSessionInputPills, this.widget, 'auto'));
+		if (canCreateAgentHostSessionInputPills()) {
+			this._register(scopedInstantiationService.createInstance(AgentHostSessionInputPills, this.widget, 'auto'));
+		}
 		this.widget.setVisible(true);
 	}
 
