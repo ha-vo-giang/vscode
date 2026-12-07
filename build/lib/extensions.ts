@@ -170,11 +170,15 @@ function fromLocalNormal(extensionPath: string): Stream {
 	// extension's folder, where vsce doesn't look for them.
 	const packageJson = JSON.parse(fs.readFileSync(path.join(extensionPath, 'package.json'), 'utf8'));
 	const dependencies = [...Object.keys(packageJson.dependencies ?? {}), ...Object.keys(packageJson.optionalDependencies ?? {})];
-	if (dependencies.length > 0) {
+	// agent-team: an extension outside the pnpm workspace that installs its own dependencies with npm
+	// (its own package-lock.json and node_modules) keeps them, as before pnpm: vsce lists the npm
+	// production dependency tree of the extension folder.
+	const ownNpmInstall = fs.existsSync(path.join(extensionPath, 'package-lock.json')) && fs.existsSync(path.join(extensionPath, 'node_modules'));
+	if (dependencies.length > 0 && !ownNpmInstall) {
 		throw new Error(`Extension ${path.basename(extensionPath)} has production dependencies (${dependencies.join(', ')}) but is packaged without bundling, so they would be missing. Bundle it with esbuild.mts (and esbuild.browser.mts for the web), or package its dependencies explicitly (packagedDependenciesByExtension in build/lib/extensions.ts).`);
 	}
 
-	vsce.listFiles({ cwd: extensionPath, packageManager: vsce.PackageManager.None })
+	vsce.listFiles({ cwd: extensionPath, packageManager: ownNpmInstall ? vsce.PackageManager.Npm : vsce.PackageManager.None })
 		.then(fileNames => Readable.from(toVinylFiles(extensionPath, fileNames.map(fileName => ({ path: fileName, localPath: path.join(extensionPath, fileName) })))).pipe(result))
 		.catch(err => result.emit('error', err));
 
