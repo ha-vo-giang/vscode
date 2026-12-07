@@ -106,6 +106,7 @@ import { AgentsWindowOpenSource, ChatSessionToOpen, extractChatSessionToOpen, is
 import { FolderLocationsMainService, IFolderLocationsMainService } from '../../platform/windows/electron-main/folderLocationsMainService.js';
 import { getAllWindowsExcludingOffscreen, isHiddenWindowMode, IWindowsMainService, OpenContext } from '../../platform/windows/electron-main/windows.js';
 import { ICodeWindow } from '../../platform/window/electron-main/window.js';
+import { AgentTeamTray } from './agentTeamTray.js';
 import { WindowsMainService } from '../../platform/windows/electron-main/windowsMainService.js';
 import { ActiveWindowManager } from '../../platform/windows/node/windowTracker.js';
 import { hasWorkspaceFileExtension } from '../../platform/workspace/common/workspace.js';
@@ -223,6 +224,7 @@ export class CodeApplication extends Disposable {
 	};
 
 	private windowsMainService: IWindowsMainService | undefined;
+	private agentTeamTray: AgentTeamTray | undefined;
 	private auxiliaryWindowsMainService: IAuxiliaryWindowsMainService | undefined;
 	private nativeHostMainService: INativeHostMainService | undefined;
 
@@ -568,6 +570,11 @@ export class CodeApplication extends Disposable {
 			// Hidden windows never count as visible, and a new window
 			// would inherit the extension test arguments.
 			if (!hasVisibleWindows && !isHiddenWindowMode(this.environmentMainService)) {
+				// agent-team: the window kept in the background comes back instead of a new one
+				if (this.agentTeamTray && this.lifecycleMainService.backgroundWindowId !== undefined) {
+					await this.agentTeamTray.open();
+					return;
+				}
 				await this.windowsMainService?.openEmptyWindow({ context: OpenContext.DOCK });
 			}
 		});
@@ -1715,6 +1722,9 @@ export class CodeApplication extends Disposable {
 
 		// Crash reporter
 		this.updateCrashReporterEnablement();
+
+		// agent-team: keep the last window running in the system tray
+		this.agentTeamTray = this._register(instantiationService.createInstance(AgentTeamTray));
 
 		// macOS: rosetta translation warning
 		if (isMacintosh && app.runningUnderARM64Translation) {

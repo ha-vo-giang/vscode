@@ -47,6 +47,12 @@ class TestWindow extends BaseWindow {
 	matches(_webContents: WebContents): boolean {
 		return false;
 	}
+
+	keptInBackground = false;
+
+	protected override isKeptInBackground(): boolean {
+		return this.keptInBackground;
+	}
 }
 
 suite('Window options - always on top', () => {
@@ -274,6 +280,16 @@ suite('BaseWindow - hidden window mode', () => {
 			assert.deepStrictEqual([focus.callCount, focusWebContents.callCount], hidden ? [0, 0] : [1, 1]);
 		});
 	}
+
+	test('agent-team: focus shows a window kept in the background (system tray), not a visible one', () => {
+		const visible = createWindow(false);
+		visible.window.focus({ mode: FocusMode.Transfer });
+		const background = createWindow(false);
+		background.window.keptInBackground = true;
+		background.window.focus({ mode: FocusMode.Transfer });
+
+		assert.deepStrictEqual([visible.show.callCount, background.show.callCount, background.focus.callCount], [0, 1, 1]);
+	});
 
 	test('applyState sizes a hidden fullscreen window to the display without maximizing, entering fullscreen or showing', () => {
 		const { window, maximize, show, setBounds } = createWindow(true);

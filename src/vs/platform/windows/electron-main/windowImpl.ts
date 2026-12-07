@@ -503,6 +503,13 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 		this.notifyFocusDisposable.clear();
 	}
 
+	/**
+	 * agent-team: whether this window was hidden instead of closed (system tray).
+	 */
+	protected isKeptInBackground(): boolean {
+		return false;
+	}
+
 	private doFocusWindow() {
 		const win = this.win;
 		if (!win) {
@@ -511,6 +518,11 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 
 		if (win.isMinimized()) {
 			win.restore();
+		}
+
+		// agent-team: a window kept in the background (closed to the tray) comes back
+		if (this.isKeptInBackground()) {
+			win.show();
 		}
 
 		win.focus();
@@ -753,6 +765,10 @@ export class CodeWindow extends BaseWindow implements ICodeWindow {
 
 	private _id: number;
 	get id(): number { return this._id; }
+
+	protected override isKeptInBackground(): boolean {
+		return this.lifecycleMainService.backgroundWindowId === this._id;
+	}
 
 	protected override _win: electron.BrowserWindow;
 

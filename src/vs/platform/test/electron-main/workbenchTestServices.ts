@@ -43,6 +43,8 @@ export class TestLifecycleMainService implements ILifecycleMainService {
 
 	registerWindow(window: ICodeWindow): void { }
 	registerAuxWindow(auxWindow: IAuxiliaryWindow): void { }
+	setKeepLastWindowInBackground(keep: boolean): void { }
+	readonly backgroundWindowId: number | undefined = undefined;
 	async reload(window: ICodeWindow, cli?: NativeParsedArgs): Promise<void> { }
 	async unload(window: ICodeWindow, reason: UnloadReason): Promise<boolean> { return true; }
 	setRelaunchHandler(handler: IRelaunchHandler): void { }

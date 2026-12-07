@@ -357,7 +357,9 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 				.pipe(rename('bin/code'));
 			const policyDest = gulp.src('.build/policies/darwin/**', { base: '.build/policies/darwin' })
 				.pipe(rename(f => f.dirname = `policies/${f.dirname}`));
-			all = merge(all, shortcut, policyDest);
+			// agent-team: the menu bar (tray) icon
+			const trayIcon = gulp.src('resources/linux/code.png', { base: '.' });
+			all = merge(all, shortcut, policyDest, trayIcon);
 		}
 
 		const electronConfig = {
