@@ -107,6 +107,7 @@ import { FolderLocationsMainService, IFolderLocationsMainService } from '../../p
 import { getAllWindowsExcludingOffscreen, isHiddenWindowMode, IWindowsMainService, OpenContext } from '../../platform/windows/electron-main/windows.js';
 import { ICodeWindow } from '../../platform/window/electron-main/window.js';
 import { AgentTeamTray } from './agentTeamTray.js';
+import { canManageLogin, isStartAtLoginEnabled, START_AT_LOGIN_SETTING } from './agentTeamLoginPolicy.js';
 import { WindowsMainService } from '../../platform/windows/electron-main/windowsMainService.js';
 import { ActiveWindowManager } from '../../platform/windows/node/windowTracker.js';
 import { hasWorkspaceFileExtension } from '../../platform/workspace/common/workspace.js';
@@ -807,7 +808,24 @@ export class CodeApplication extends Disposable {
 
 		// Open Windows
 		mark('code/willOpenFirstWindow');
+		const loginEnvironment = {
+			isBuilt: this.environmentMainService.isBuilt,
+			extensionTests: !!this.environmentMainService.extensionTestsLocationURI,
+			extensionDevelopment: !!this.environmentMainService.extensionDevelopmentLocationURI
+		};
+		const loginStartup = canManageLogin(loginEnvironment)
+			&& isStartAtLoginEnabled(this.configurationService.getValue(START_AT_LOGIN_SETTING))
+			&& this.configurationService.getValue('agentTeam.window.keepRunningInTray') !== false
+			&& (this.environmentMainService.args['agent-team-background'] === true || (isMacintosh && app.getLoginItemSettings().wasOpenedAtLogin));
+		this.environmentMainService.args['agent-team-background'] = loginStartup;
 		const windows = await appInstantiationService.invokeFunction(accessor => this.openFirstWindow(accessor, initialProtocolUrls));
+		if (loginStartup) {
+			for (const window of windows) {
+				this.lifecycleMainService.setWindowInBackground(window);
+			}
+		}
+		// Further opens, including a second-instance launch, must show/focus normally.
+		delete this.environmentMainService.args['agent-team-background'];
 		mark('code/didOpenFirstWindow');
 
 		// Signal phase: after window open

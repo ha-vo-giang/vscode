@@ -34,7 +34,7 @@ import { ITelemetryService } from '../../telemetry/common/telemetry.js';
 import { ThemeIcon } from '../../../base/common/themables.js';
 import { IThemeMainService } from '../../theme/electron-main/themeMainService.js';
 import { getMenuBarVisibility, IFolderToOpen, INativeWindowConfiguration, IWindowSettings, IWorkspaceToOpen, MenuBarVisibility, hasNativeTitlebar, useNativeFullScreen, DEFAULT_CUSTOM_TITLEBAR_HEIGHT, TitlebarStyle, MenuSettings, getMacOSWindowControlsPosition } from '../../window/common/window.js';
-import { defaultBrowserWindowOptions, getAllWindowsExcludingOffscreen, isHiddenWindowMode, IWindowsMainService, OpenContext, WindowStateValidator } from './windows.js';
+import { defaultBrowserWindowOptions, getAllWindowsExcludingOffscreen, isBackgroundStartup, isHiddenWindowMode, IWindowsMainService, OpenContext, WindowStateValidator } from './windows.js';
 import { ISingleFolderWorkspaceIdentifier, IWorkspaceIdentifier, isSingleFolderWorkspaceIdentifier, isWorkspaceIdentifier, toWorkspaceIdentifier } from '../../workspace/common/workspace.js';
 import { IWorkspacesManagementMainService } from '../../workspaces/electron-main/workspacesManagementMainService.js';
 import { IWindowState, ICodeWindow, ILoadEvent, WindowMode, WindowError, LoadReason, defaultWindowState, IBaseWindow } from '../../window/electron-main/window.js';
@@ -327,6 +327,9 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 	}
 
 	protected applyState(state: IWindowState, hasMultipleDisplays = electron.screen.getAllDisplays().length > 0, minimized = false): void {
+		if (isBackgroundStartup(this.environmentMainService)) {
+			return; // maximize/fullscreen/minimize can reveal an initial login window
+		}
 
 		// TODO@electron (Electron 4 regression): when running on multiple displays where the target display
 		// to open the window has a larger resolution than the primary display, the window will not size
@@ -450,7 +453,7 @@ export abstract class BaseWindow extends Disposable implements IBaseWindow {
 	}
 
 	focus(options?: { mode: FocusMode }): void {
-		if (isHiddenWindowMode(this.environmentMainService)) {
+		if (isHiddenWindowMode(this.environmentMainService) || isBackgroundStartup(this.environmentMainService)) {
 			return; // focusing would show the window and activate the application
 		}
 
@@ -767,7 +770,7 @@ export class CodeWindow extends BaseWindow implements ICodeWindow {
 	get id(): number { return this._id; }
 
 	protected override isKeptInBackground(): boolean {
-		return this.lifecycleMainService.backgroundWindowId === this._id;
+		return this.lifecycleMainService.isWindowInBackground(this._id);
 	}
 
 	protected override _win: electron.BrowserWindow;

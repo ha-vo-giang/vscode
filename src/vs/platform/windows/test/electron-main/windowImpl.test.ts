@@ -24,7 +24,7 @@ import { NativeParsedArgs } from '../../../environment/common/argv.js';
 import { FocusMode } from '../../../native/common/native.js';
 import { release } from 'os';
 import { BaseWindow } from '../../electron-main/windowImpl.js';
-import { defaultBrowserWindowOptions, getAuxiliaryWindowRestoreMode, getClaimedAuxiliaryWindowMode, isBackgroundThrottlingAllowed, isHiddenWindowMode } from '../../electron-main/windows.js';
+import { defaultBrowserWindowOptions, getAuxiliaryWindowRestoreMode, getClaimedAuxiliaryWindowMode, isBackgroundStartup, isBackgroundThrottlingAllowed, isHiddenWindowMode } from '../../electron-main/windows.js';
 
 const displayBounds = { x: 0, y: 0, width: 1440, height: 900 };
 const workArea = { x: 0, y: 25, width: 1440, height: 875 };
@@ -234,13 +234,13 @@ suite('BaseWindow - hidden window mode', () => {
 		], [false, false, false, true]);
 	});
 
-	function createWindow(hidden: boolean) {
+	function createWindow(hidden: boolean, loginEnvironment?: IEnvironmentMainService) {
 		const configurationService = new TestConfigurationService();
 		store.add(configurationService.onDidChangeConfigurationEmitter);
 		const window = store.add(new TestWindow(
 			configurationService,
 			new InMemoryTestStateMainService(),
-			environment({ 'hidden-window': hidden }, true),
+			loginEnvironment ?? environment({ 'hidden-window': hidden }, true),
 			store.add(new NullLogService())
 		));
 		const on = sinon.stub();
@@ -264,6 +264,29 @@ suite('BaseWindow - hidden window mode', () => {
 		window.setWin(nativeWindow);
 		return { window, maximize, show, focus, focusWebContents, setBounds };
 	}
+
+	test('agent-team: login startup suppresses show/maximize/focus, consuming the flag allows normal focus', () => {
+		const env = upcastPartial<IEnvironmentMainService>({ isBuilt: true, args: { _: [], 'agent-team-background': true } });
+		const { window, maximize, show, focus } = createWindow(false, env);
+		assert.strictEqual(isBackgroundStartup(env), true);
+		window.applyState({ mode: WindowMode.Maximized }, false);
+		window.focus({ mode: FocusMode.Transfer });
+		assert.deepStrictEqual([maximize.callCount, show.callCount, focus.callCount], [0, 0, 0]);
+		delete env.args['agent-team-background'];
+		window.keptInBackground = true;
+		window.focus({ mode: FocusMode.Transfer });
+		assert.deepStrictEqual([show.callCount, focus.callCount], [1, 1]);
+	});
+
+	test('agent-team: login background flag is ignored in dev, extension tests and extension development', () => {
+		const env = upcastPartial<IEnvironmentMainService>({ isBuilt: true, args: { _: [], 'agent-team-background': true } });
+		assert.deepStrictEqual([
+			isBackgroundStartup(env),
+			isBackgroundStartup({ ...env, isBuilt: false }),
+			isBackgroundStartup({ ...env, extensionTestsLocationURI: URI.file('/tests') }),
+			isBackgroundStartup({ ...env, extensionDevelopmentLocationURI: [URI.file('/dev')] }),
+		], [true, false, false, false]);
+	});
 
 	for (const hidden of [false, true]) {
 		test(`applyState ${hidden ? 'sizes to the work area without maximizing or showing' : 'maximizes and shows'} a maximized window (hidden: ${hidden})`, () => {

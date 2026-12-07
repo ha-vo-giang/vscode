@@ -83,6 +83,7 @@ export interface NativeParsedArgs {
 	extensionDevelopmentPath?: string[]; // undefined or array of 1 or more local paths or URIs
 	extensionTestsPath?: string; // either a local path or a URI
 	'hidden-window'?: boolean; // only honored together with `extensionTestsPath`
+	'agent-team-background'?: boolean; // login startup only, consumed after initial windows open
 	extensionDevelopmentKind?: string[];
 	extensionEnvironment?: string; // JSON-stringified Record<string, string> object
 	'inspect-extensions'?: string;

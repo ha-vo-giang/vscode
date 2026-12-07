@@ -149,6 +149,9 @@ export interface ILifecycleMainService {
 	 * agent-team: the id of the window that was hidden instead of closed, if any.
 	 */
 	readonly backgroundWindowId: number | undefined;
+	setWindowInBackground(window: ICodeWindow): void;
+	isWindowInBackground(id: number): boolean;
+	readonly onDidHideWindow: Event<ICodeWindow>;
 
 	/**
 	 * Reload a window. All lifecycle event handlers are triggered.
@@ -227,8 +230,8 @@ export const enum LifecycleMainPhase {
  * background is enabled, quit was not requested, it is the last code window and no other
  * window is in the background already (one window at most stays running in the tray).
  */
-export function shouldHideInsteadOfClose(state: { keep: boolean; quitRequested: boolean; windows: number; background: number }): boolean {
-	return state.keep && !state.quitRequested && state.background === 0 && state.windows === 1;
+export function shouldHideInsteadOfClose(state: { keep: boolean; quitRequested: boolean; windows: number; background: number; pendingClose?: number }): boolean {
+	return state.keep && !state.quitRequested && state.background === 0 && state.windows - (state.pendingClose ?? 0) === 1;
 }
 
 export class LifecycleMainService extends Disposable implements ILifecycleMainService {
@@ -259,12 +262,21 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 	get phase(): LifecycleMainPhase { return this._phase; }
 
 	private readonly windowToCloseRequest = new Set<number>();
+	// CLOSE only: a pending reload must never make a different window look like the last one.
+	private readonly pendingCloseWindows = new Set<number>();
 	private oneTimeListenerTokenGenerator = 0;
 	private windowCounter = 0;
 
 	private keepLastWindowInBackground = false;
 	private readonly backgroundWindows = new Set<number>();
 	get backgroundWindowId(): number | undefined { return this.backgroundWindows.values().next().value; }
+	private readonly _onDidHideWindow = this._register(new Emitter<ICodeWindow>());
+	readonly onDidHideWindow = this._onDidHideWindow.event;
+	isWindowInBackground(id: number): boolean { return this.backgroundWindows.has(id); }
+	setWindowInBackground(window: ICodeWindow): void {
+		this.backgroundWindows.add(window.id);
+		window.win?.hide();
+	}
 
 	private pendingQuitPromise: Promise<boolean> | undefined = undefined;
 	private pendingQuitPromiseResolve: { (veto: boolean): void } | undefined = undefined;
@@ -466,11 +478,15 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 			if (this.windowToCloseRequest.delete(windowId)) {
 				return;
 			}
+			if (this.pendingCloseWindows.has(windowId)) {
+				e.preventDefault();
+				return; // one unload request per window, until its veto or closed event
+			}
 
 			this.trace(`Lifecycle#window.on('close') - window ID ${window.id}`);
 
 			// agent-team: the last visible window goes to the background instead of closing
-			if (shouldHideInsteadOfClose({ keep: this.keepLastWindowInBackground, quitRequested: this._quitRequested, windows: this.windowCounter, background: this.backgroundWindows.size })) {
+			if (shouldHideInsteadOfClose({ keep: this.keepLastWindowInBackground, quitRequested: this._quitRequested, windows: this.windowCounter, background: this.backgroundWindows.size, pendingClose: this.pendingCloseWindows.size })) {
 				e.preventDefault();
 				this.backgroundWindows.add(windowId);
 				this.trace(`Lifecycle#window.on('close') - hidden instead (keep in background) - window ID ${windowId}`);
@@ -481,13 +497,16 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 				} else {
 					win.hide();
 				}
+				this._onDidHideWindow.fire(window);
 				return;
 			}
 
 			// Otherwise prevent unload and handle it from window
 			e.preventDefault();
+			this.pendingCloseWindows.add(windowId);
 			this.unload(window, UnloadReason.CLOSE).then(veto => {
 				if (veto) {
+					this.pendingCloseWindows.delete(windowId);
 					this.windowToCloseRequest.delete(windowId);
 					return;
 				}
@@ -500,6 +519,9 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 
 				// No veto, close window now
 				window.close();
+			}, error => {
+				this.pendingCloseWindows.delete(windowId);
+				this.logService.error(error);
 			});
 		}));
 		windowListeners.add(Event.fromNodeEventEmitter(win, 'show')(() => this.backgroundWindows.delete(window.id)));
@@ -508,6 +530,7 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 
 			// update window count
 			this.windowCounter--;
+			this.pendingCloseWindows.delete(window.id);
 			this.backgroundWindows.delete(window.id);
 
 			// clear window listeners
@@ -728,7 +751,7 @@ export class LifecycleMainService extends Disposable implements ILifecycleMainSe
 	async relaunch(options?: IRelaunchOptions): Promise<void> {
 		this.trace('Lifecycle#relaunch()');
 
-		const args = process.argv.slice(1);
+		const args = process.argv.slice(1).filter(arg => arg !== '--agent-team-background');
 		if (options?.addArgs) {
 			args.push(...options.addArgs);
 		}

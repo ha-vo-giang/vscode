@@ -160,6 +160,11 @@ export function isHiddenWindowMode(environmentMainService: IEnvironmentMainServi
 	return environmentMainService.args['hidden-window'] === true && !!environmentMainService.extensionTestsLocationURI;
 }
 
+/** agent-team: suppress showing only while opening the initial login windows. */
+export function isBackgroundStartup(environment: IEnvironmentMainService): boolean {
+	return environment.isBuilt && environment.args['agent-team-background'] === true && !environment.extensionTestsLocationURI && !environment.extensionDevelopmentLocationURI;
+}
+
 /**
  * Whether background throttling may be enabled at runtime: a hidden window
  * is never visible, so throttling would apply to it permanently.
@@ -344,6 +349,10 @@ export function defaultBrowserWindowOptions(accessor: ServicesAccessor, windowSt
 			...options.webPreferences,
 			backgroundThrottling: false, // a never shown window must keep timers, animation frames and page visibility like a visible one
 		};
+	}
+	if (isBackgroundStartup(environmentMainService)) {
+		options.show = false;
+		options.webPreferences = { ...options.webPreferences, backgroundThrottling: false };
 	}
 
 	return options;
