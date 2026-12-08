@@ -5,7 +5,7 @@
 	<meta charset="UTF-8">
 
 	<meta http-equiv="Content-Security-Policy"
-		content="default-src 'none'; script-src 'sha256-QA8YIOIQQH9IpdYEgpXduD0nVEycaD+vFnYWIUOM8c0=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
+		content="default-src 'none'; script-src 'sha256-CmmEYMiCe0Ie182T5gTx0VPg8cJSBMuu1AzHg2XfpOc=' 'self'; frame-src 'self'; style-src 'unsafe-inline';">
 
 
 	<!-- Disable pinch zooming -->
@@ -881,6 +881,20 @@
 		const nativeDrops = new Map();
 		hostMessaging.onMessage('content', (_event, data) => { resolveNativeDrop = !!data.options.resolveNativeDrop; });
 		hostMessaging.onMessage('native-drop-paths', (_event, data) => { nativeDrops.get(data.id)?.(data.paths); });
+		// agent-team: a workbench drag (Explorer, editor tab) cannot enter this frame; the host replays its drop.
+		hostMessaging.onMessage('workbench-drop', (_event, data) => {
+			const doc = resolveNativeDrop ? getActiveFrame()?.contentDocument : undefined;
+			if (!doc || !data || !Array.isArray(data.items)) { return; }
+			const target = doc.elementFromPoint(data.x, data.y) || doc.body;
+			if (!target) { return; }
+			const dataTransfer = new DataTransfer();
+			for (const item of data.items) {
+				if (Array.isArray(item) && typeof item[0] === 'string' && typeof item[1] === 'string') { dataTransfer.setData(item[0], item[1]); }
+			}
+			const init = { bubbles: true, cancelable: true, dataTransfer, clientX: data.x, clientY: data.y };
+			target.dispatchEvent(new DragEvent('dragover', init));
+			target.dispatchEvent(new DragEvent('drop', init));
+		});
 
 		function handleNativeFileDrop(/** @type {DragEvent} */ event) {
 			const transfer = event.dataTransfer;

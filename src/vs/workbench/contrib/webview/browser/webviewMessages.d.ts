@@ -67,6 +67,7 @@ interface UpdateContentEvent {
 
 export type ToWebviewMessage = {
 	'native-drop-paths': { id: number; paths: string[] };
+	'workbench-drop': { x: number; y: number; items: [string, string][] };
 	'focus': void;
 	'message': { message: any; transfer?: ArrayBuffer[] };
 	'execCommand': string;

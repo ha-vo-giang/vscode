@@ -99,6 +99,8 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 	private readonly _mountDisposables = this._register(new DisposableStore());
 	/** The element passed to the latest `mountTo`, which holds the iframe once its pending mount attaches it. */
 	private _mountContainer: HTMLElement | undefined;
+	/** agent-team: a drag that started in the workbench (Explorer, editor tab) is in progress. */
+	private _workbenchDrag = false;
 
 	protected get platform(): string { return 'browser'; }
 
@@ -553,8 +555,13 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 
 		for (const node of [element, targetWindow]) {
 			this._mountDisposables.add(addDisposableListener(node, EventType.DRAG_END, () => {
+				this._workbenchDrag = false;
 				this._stopBlockingIframeDragEvents();
 			}));
+		}
+
+		if (this._options.enableDropWithoutShift) {
+			this.registerWorkbenchDrop(element, targetWindow);
 		}
 
 		element.id = this.id; // This is used by aria-flow for accessibility order
@@ -837,7 +844,45 @@ export class WebviewElement extends Disposable implements IWebviewElement, Webvi
 		this.window?.dispatchEvent(emulatedDragEvent);
 	}
 
+	/**
+	 * agent-team: Chromium never lets a drag that started in the workbench enter a webview frame
+	 * (another renderer process of the same window). The iframe stays blocked for such a drag; its
+	 * drop lands on the mount container and is replayed inside the webview with the dragged strings.
+	 */
+	private registerWorkbenchDrop(element: HTMLElement, targetWindow: CodeWindow): void {
+		this._mountDisposables.add(addDisposableListener(targetWindow, EventType.DRAG_START, () => {
+			this._workbenchDrag = true;
+		}, true));
+		this._mountDisposables.add(addDisposableListener(element, EventType.DRAG_OVER, (e: DragEvent) => {
+			if (!this._workbenchDrag || e.shiftKey || !e.dataTransfer) {
+				return;
+			}
+			e.preventDefault();
+			e.stopPropagation();
+			e.dataTransfer.dropEffect = 'copy';
+		}));
+		this._mountDisposables.add(addDisposableListener(element, EventType.DROP, (e: DragEvent) => {
+			if (!this._workbenchDrag || e.shiftKey || !e.dataTransfer || !this.element) {
+				return;
+			}
+			this._workbenchDrag = false;
+			e.preventDefault();
+			e.stopPropagation();
+			const transfer = e.dataTransfer;
+			const items = Array.from(transfer.types).filter(type => type !== 'Files').map((type): [string, string] => [type, transfer.getData(type)]).filter(([, value]) => !!value);
+			if (!items.length) {
+				return;
+			}
+			const rect = this.element.getBoundingClientRect();
+			this._send('workbench-drop', { x: e.clientX - rect.left, y: e.clientY - rect.top, items });
+		}));
+	}
+
 	windowDidDragStart(position?: { readonly x: number; readonly y: number }): void {
+		if (this._options.enableDropWithoutShift && this._workbenchDrag) {
+			this._startBlockingIframeDragEvents();
+			return;
+		}
 		if (shouldAcceptDragWithoutShift(this._options.enableDropWithoutShift, this.element?.getBoundingClientRect(), position)) {
 			// agent-team: the pointer is over a webview that accepts drops without Shift.
 			this._stopBlockingIframeDragEvents();
