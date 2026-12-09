@@ -8,7 +8,7 @@ import { app } from 'electron';
 import { unlinkSync, writeFileSync } from 'fs';
 import { mkdir, readFile, unlink } from 'fs/promises';
 import { release, tmpdir } from 'os';
-import { Delayer, ProcessTimeRunOnceScheduler, timeout } from '../../../base/common/async.js';
+import { ProcessTimeRunOnceScheduler, timeout } from '../../../base/common/async.js';
 import { VSBuffer } from '../../../base/common/buffer.js';
 import { CancellationTokenSource } from '../../../base/common/cancellation.js';
 import { memoize } from '../../../base/common/decorators.js';
@@ -36,6 +36,7 @@ import { ITelemetryService } from '../../telemetry/common/telemetry.js';
 import { AvailableForDownload, DisablementReason, IUpdate, State, StateType, UpdateType } from '../common/update.js';
 import { AbstractUpdateService, createUpdateURL, getUpdateRequestHeaders, IUpdateURLOptions, UpdateErrorClassification, UpdateErrorEvent } from './abstractUpdateService.js';
 import { getRelaunchArguments } from './updateRelaunchArguments.js';
+import { createProgressThrottle } from '../common/updateProgress.js';
 import { getWin32UpdateType } from './win32UpdateType.js';
 
 interface IAvailableUpdate {
@@ -290,17 +291,17 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 									const contentLength = typeof contentLengthHeader === 'string' ? contentLengthHeader : undefined;
 									const totalBytes = contentLength ? parseInt(contentLength, 10) : undefined;
 
-									// Track downloaded bytes and update state periodically using Delayer
+									// Track downloaded bytes and report them at most every 500 ms while data flows
 									let downloadedBytes = 0;
-									const progressDelayer = new Delayer<void>(500);
+									const progressThrottle = createProgressThrottle(() => {
+										this.setState(State.Downloading(update, explicit, this._overwrite, downloadedBytes, totalBytes, startTime));
+									}, 500);
 									const progressStream = transform<VSBuffer, VSBuffer>(
 										context.stream,
 										{
 											data: data => {
 												downloadedBytes += data.byteLength;
-												progressDelayer.trigger(() => {
-													this.setState(State.Downloading(update, explicit, this._overwrite, downloadedBytes, totalBytes, startTime));
-												});
+												progressThrottle.trigger();
 												return data;
 											}
 										},
@@ -308,7 +309,7 @@ export class Win32UpdateService extends AbstractUpdateService implements IRelaun
 									);
 
 									return this.fileService.writeFile(URI.file(downloadPath), progressStream)
-										.finally(() => progressDelayer.dispose());
+										.finally(() => progressThrottle.dispose());
 								})
 								.then(update.sha256hash ? () => checksum(downloadPath, update.sha256hash) : () => undefined)
 								.then(() => pfs.Promises.rename(downloadPath, updatePackagePath, false /* no retry */))
